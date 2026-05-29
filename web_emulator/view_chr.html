@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>NES CHR Viewer</title>
+    <style>
+        body {
+            background: #1e1e2e;
+            color: #cdd6f4;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 20px;
+            margin: 0;
+        }
+        h1 {
+            color: #89b4fa;
+            margin-bottom: 5px;
+        }
+        .container {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .card {
+            background: #313244;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        .title {
+            font-size: 1.1em;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #f5c2e7;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        canvas {
+            border: 2px solid #45475a;
+            image-rendering: pixelated;
+            display: block;
+        }
+        .info {
+            margin-top: 15px;
+            font-family: monospace;
+            font-size: 0.9em;
+            background: #11111b;
+            padding: 10px;
+            border-radius: 4px;
+            min-height: 40px;
+            color: #a6e3a1;
+        }
+        .controls {
+            margin-bottom: 20px;
+        }
+        select {
+            background: #45475a;
+            color: #cdd6f4;
+            border: 1px solid #585b70;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 1em;
+        }
+    </style>
+</head>
+<body>
+    <h1>NES CHR ROM Viewer</h1>
+    <p>Hover over a tile to see its <strong>hex index (ID)</strong> and decimal value.</p>
+    
+    <div class="controls">
+        <label>Palette: </label>
+        <select id="paletteSelect">
+            <option value="classic">Town Street (Gray/Blue)</option>
+            <option value="gold">Church Cathedral (Gold/Orange)</option>
+            <option value="green">Overworld (Green/Black)</option>
+            <option value="grayscale">Grayscale</option>
+        </select>
+    </div>
+
+    <div class="container">
+        <!-- Bank 0 Card -->
+        <div class="card">
+            <div class="title">
+                <span>Bank 0: Custom Overworld & HUD</span>
+                <span style="font-size: 0.8em; color: #a6adc8;">$0000 - $1FFF</span>
+            </div>
+            <canvas id="canvasBank0" width="256" height="256" style="width: 512px; height: 512px;"></canvas>
+            <div class="info" id="infoBank0">Hover over Bank 0 tiles...</div>
+        </div>
+
+        <!-- Bank 1 Card -->
+        <div class="card">
+            <div class="title">
+                <span>Bank 1: Original Zelda II Town BG</span>
+                <span style="font-size: 0.8em; color: #a6adc8;">$2000 - $3FFF</span>
+            </div>
+            <canvas id="canvasBank1" width="256" height="256" style="width: 512px; height: 512px;"></canvas>
+            <div class="info" id="infoBank1">Hover over Bank 1 tiles...</div>
+        </div>
+    </div>
+
+    <script>
+        const PALETTES = {
+            classic: [
+                [30, 32, 38],    // 0: Dark background (dark charcoal)
+                [116, 124, 133], // 1: Light gray
+                [59, 102, 161],  // 2: Muted blue
+                [255, 255, 255]  // 3: White
+            ],
+            gold: [
+                [30, 30, 20],    // 0: Dark brown/charcoal
+                [218, 165, 32],  // 1: Goldenrod
+                [255, 140, 0],   // 2: Dark orange
+                [255, 223, 0]    // 3: Gold bright
+            ],
+            green: [
+                [15, 15, 15],
+                [34, 139, 34],   // Forest Green
+                [144, 238, 144], // Light Green
+                [255, 255, 255]
+            ],
+            grayscale: [
+                [0, 0, 0],
+                [85, 85, 85],
+                [170, 170, 170],
+                [255, 255, 255]
+            ]
+        };
+
+        let activePalette = PALETTES.classic;
+
+        // Fetch and load chr.bin
+        fetch('/reference/chr.bin')
+            .then(res => {
+                if (!res.ok) throw new Error("Could not fetch reference/chr.bin");
+                return res.arrayBuffer();
+            })
+            .then(buffer => {
+                const data = new Uint8Array(buffer);
+                console.log("Loaded CHR binary:", data.length);
+
+                const bank0Data = data.slice(0, 8192);
+                const bank1Data = data.slice(8192, 16384);
+
+                setupCanvas("canvasBank0", "infoBank0", bank0Data);
+                setupCanvas("canvasBank1", "infoBank1", bank1Data);
+            })
+            .catch(err => {
+                console.error(err);
+                document.body.innerHTML += `<div style="color: #f38ba8; font-weight: bold; margin-top: 20px;">Error: ${err.message} (Is node server.js running?)</div>`;
+            });
+
+        // Set up palette select handler
+        document.getElementById('paletteSelect').addEventListener('change', (e) => {
+            activePalette = PALETTES[e.target.value] || PALETTES.classic;
+            // Force redraw by reloading or retriggering setup
+            fetch('/reference/chr.bin')
+                .then(res => res.arrayBuffer())
+                .then(buffer => {
+                    const data = new Uint8Array(buffer);
+                    setupCanvas("canvasBank0", "infoBank0", data.slice(0, 8192));
+                    setupCanvas("canvasBank1", "infoBank1", data.slice(8192, 16384));
+                });
+        });
+
+        function setupCanvas(canvasId, infoId, chrData) {
+            const canvas = document.getElementById(canvasId);
+            const info = document.getElementById(infoId);
+            const ctx = canvas.getContext('2d');
+            const imgData = ctx.createImageData(256, 256);
+
+            // Render CHR (16 tiles wide, 16 tiles high = 256 tiles total)
+            // Each tile is 8x8 pixels. Total canvas is 128x128 pixels, but let's stretch/render it as 256x256
+            // Wait, our canvas is width=256, height=256. If we draw 16x16 tiles of 16x16 pixels each:
+            // 16 * 16 = 256. Perfect! So each tile in our rendering will be 16x16 pixels.
+            // Inside the 16x16 pixel block, we draw the 8x8 CHR pixels as 2x2 blocks.
+
+            function draw() {
+                for (let tileIdx = 0; tileIdx < 256; tileIdx++) {
+                    const tileOffset = tileIdx * 16;
+                    const tileX = tileIdx % 16;
+                    const tileY = Math.floor(tileIdx / 16);
+
+                    // Draw 8x8 pixels for this tile
+                    for (let r = 0; r < 8; r++) {
+                        const p0 = chrData[tileOffset + r];
+                        const p1 = chrData[tileOffset + r + 8];
+
+                        for (let c = 0; c < 8; c++) {
+                            const bit = 7 - c;
+                            const b0 = (p0 >> bit) & 1;
+                            const b1 = (p1 >> bit) & 1;
+                            const colorVal = (b1 << 1) | b0; // 0, 1, 2, 3
+
+                            const rgb = activePalette[colorVal];
+
+                            // Draw as 2x2 pixels on the 256x256 image data
+                            const pixelStartX = tileX * 16 + c * 2;
+                            const pixelStartY = tileY * 16 + r * 2;
+
+                            for (let dy = 0; dy < 2; dy++) {
+                                for (let dx = 0; dx < 2; dx++) {
+                                    const outX = pixelStartX + dx;
+                                    const outY = pixelStartY + dy;
+                                    const offset = (outY * 256 + outX) * 4;
+
+                                    imgData.data[offset]     = rgb[0]; // R
+                                    imgData.data[offset + 1] = rgb[1]; // G
+                                    imgData.data[offset + 2] = rgb[2]; // B
+                                    imgData.data[offset + 3] = 255;    // A
+                                }
+                            }
+                        }
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+
+            draw();
+
+            // Track mouse hover
+            canvas.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                const x = (e.clientX - rect.left) * scaleX;
+                const y = (e.clientY - rect.top) * scaleY;
+
+                const tileX = Math.floor(x / 16);
+                const tileY = Math.floor(y / 16);
+                const tileIdx = tileY * 16 + tileX;
+
+                if (tileX >= 0 && tileX < 16 && tileY >= 0 && tileY < 16) {
+                    const hexStr = tileIdx.toString(16).toUpperCase().padStart(2, '0');
+                    info.innerHTML = `Tile ID: <span style="color: #f5c2e7;">$${hexStr}</span> (Dec: ${tileIdx}) | Col: ${tileX}, Row: ${tileY}`;
+                }
+            });
+        }
+    </script>
+</body>
+</html>

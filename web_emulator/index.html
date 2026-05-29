@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Protection Racket Web Emulator</title>
+    <!-- Modern Premium Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0d0e15;
+            --container-bg: #141622;
+            --accent-color: #00ffcc;
+            --accent-glow: rgba(0, 255, 204, 0.4);
+            --text-color: #f1f3f9;
+            --text-muted: #8e95a5;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Outfit', sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .header {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.5rem;
+            margin: 0;
+            color: var(--accent-color);
+            text-shadow: 0 0 10px var(--accent-glow);
+            letter-spacing: 2px;
+        }
+
+        .header p {
+            color: var(--text-muted);
+            margin: 5px 0 0 0;
+            font-size: 1rem;
+        }
+
+        .main-container {
+            display: flex;
+            gap: 30px;
+            background-color: var(--container-bg);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 
+                        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            max-width: 950px;
+            width: 90%;
+            align-items: stretch;
+        }
+
+        .emulator-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+
+        /* Beautiful CRT-like Monitor Frame */
+        .monitor-frame {
+            background: #090a0f;
+            border-radius: 16px;
+            padding: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8),
+                        inset 0 0 15px rgba(0, 255, 204, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.05);
+            position: relative;
+        }
+
+        .monitor-frame::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.15) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            background-size: 100% 4px, 6px 100%;
+            pointer-events: none;
+            border-radius: 16px;
+            z-index: 10;
+        }
+
+        #nes-container {
+            width: 512px;
+            height: 480px;
+            background-color: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: inset 0 0 20px rgba(0,0,0,1);
+            position: relative;
+        }
+
+        #nes-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            image-rendering: pixelated;
+        }
+
+        .controls-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 14px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .section-title {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--accent-color);
+            font-size: 1.1rem;
+            margin-top: 0;
+            margin-bottom: 15px;
+            border-bottom: 1px solid rgba(0, 255, 204, 0.2);
+            padding-bottom: 8px;
+            letter-spacing: 1px;
+        }
+
+        .key-mapping {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 20px 0;
+        }
+
+        .key-mapping li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 0.95rem;
+        }
+
+        .key-mapping .label {
+            color: var(--text-muted);
+        }
+
+        .key-mapping .key {
+            background: rgba(0, 255, 204, 0.1);
+            color: var(--accent-color);
+            padding: 3px 10px;
+            border-radius: 6px;
+            border: 1px solid rgba(0, 255, 204, 0.3);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            min-width: 50px;
+            text-align: center;
+            box-shadow: 0 0 5px rgba(0, 255, 204, 0.1);
+        }
+
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-color);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            background: rgba(0, 255, 204, 0.1);
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+            box-shadow: 0 0 15px rgba(0, 255, 204, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .btn-primary {
+            background: var(--accent-color);
+            color: #090a0f;
+            border: none;
+            box-shadow: 0 4px 15px var(--accent-glow);
+        }
+
+        .btn-primary:hover {
+            background: #00e6b8;
+            color: #090a0f;
+            box-shadow: 0 6px 20px rgba(0, 255, 204, 0.5);
+        }
+
+        /* Status Banner */
+        .status-banner {
+            margin-top: 15px;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            width: 100%;
+            box-sizing: border-box;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ff5555;
+            display: inline-block;
+            box-shadow: 0 0 8px rgba(255, 85, 85, 0.5);
+        }
+
+        .status-dot.active {
+            background: #55ff55;
+            box-shadow: 0 0 8px rgba(85, 255, 85, 0.5);
+        }
+
+        .hidden-input {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>PROTECTION RACKET</h1>
+        <p>NES Gameplay Diagnostic & Debug Suite • Hero: Charlie</p>
+    </div>
+
+    <div class="main-container">
+        <!-- Emulator Visual Area -->
+        <div class="emulator-section">
+            <div class="monitor-frame">
+                <div id="nes-container">
+                    <canvas id="nes-canvas" width="256" height="240"></canvas>
+                </div>
+            </div>
+            
+            <div class="status-banner">
+                <span id="status-text">Status: Waiting for ROM...</span>
+                <span id="status-indicator" class="status-dot"></span>
+            </div>
+        </div>
+
+        <!-- Emulator Control Sidebar -->
+        <div class="controls-section">
+            <div>
+                <h3 class="section-title">KEYBOARD CONTROLS</h3>
+                <ul class="key-mapping">
+                    <li><span class="label">D-Pad Move</span><span class="key">Arrows</span></li>
+                    <li><span class="label">A Button</span><span class="key">X</span></li>
+                    <li><span class="label">B Button</span><span class="key">Z</span></li>
+                    <li><span class="label">START</span><span class="key">ENTER</span></li>
+                    <li><span class="label">SELECT</span><span class="key">SHIFT</span></li>
+                </ul>
+            </div>
+
+            <div class="button-group">
+                <button id="btn-audio" class="btn">🔊 Enable/Reset Audio</button>
+                <button id="btn-load-auto" class="btn btn-primary">⚡ Auto-Load ROM</button>
+                <button id="btn-upload" class="btn">📂 Upload Local ROM</button>
+                <input type="file" id="file-input" class="hidden-input" accept=".nes">
+            </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- On-screen virtual controller -->
+    <div id="virtual-controller" style="
+        display:flex; gap:40px; align-items:center; justify-content:center;
+        margin:18px auto; padding:16px 24px;
+        background:rgba(255,255,255,0.04); border-radius:16px;
+        border:1px solid rgba(255,255,255,0.08); max-width:560px;
+    ">
+        <!-- D-Pad -->
+        <div style="display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:4px;">
+            <div></div>
+            <button id="vbtn-up" class="btn" style="width:44px;height:44px;padding:0;font-size:18px;">▲</button>
+            <div></div>
+            <button id="vbtn-left" class="btn" style="width:44px;height:44px;padding:0;font-size:18px;">◀</button>
+            <div style="background:rgba(255,255,255,0.05);border-radius:4px;"></div>
+            <button id="vbtn-right" class="btn" style="width:44px;height:44px;padding:0;font-size:18px;">▶</button>
+            <div></div>
+            <button id="vbtn-down" class="btn" style="width:44px;height:44px;padding:0;font-size:18px;">▼</button>
+            <div></div>
+        </div>
+        <!-- Start/Select -->
+        <div style="display:flex;flex-direction:column;gap:8px;">
+            <button id="vbtn-select" class="btn" style="width:80px;height:36px;padding:0;font-size:12px;">SELECT</button>
+            <button id="vbtn-start" class="btn btn-primary" style="width:80px;height:36px;padding:0;font-size:12px;">START</button>
+        </div>
+        <!-- A/B buttons -->
+        <div style="display:flex;flex-direction:column;gap:8px;">
+            <button id="vbtn-b" class="btn" style="width:52px;height:52px;padding:0;font-size:16px;border-radius:50%;">B</button>
+            <button id="vbtn-a" class="btn btn-primary" style="width:52px;height:52px;padding:0;font-size:16px;border-radius:50%;">A</button>
+        </div>
+    </div>
+
+    <!-- Load JSNES from CDN -->
+    <script src="https://unpkg.com/jsnes@1.2.1/dist/jsnes.min.js"></script>
+
+    <script>
+        // Low-level JSNES integration
+        const canvas = document.getElementById('nes-canvas');
+        const ctx = canvas.getContext('2d');
+        const imageData = ctx.createImageData(256, 240);
+        const buf = new ArrayBuffer(imageData.data.length);
+        const buf8 = new Uint8ClampedArray(buf);
+        const buf32 = new Uint32Array(buf);
+
+        let audioCtx = null;
+        let audioSamples = [];
+        let isRunning = false;
+        let lastTime = 0;
+        const frameTime = 1000 / 60; // 60 FPS
+
+        // Initialize NES core
+        const nes = new jsnes.NES({
+            onFrame: function(frameBuffer) {
+                for (let i = 0; i < 256 * 240; i++) {
+                    // JSNES outputs 32-bit ARGB
+                    buf32[i] = frameBuffer[i] | 0xFF000000;
+                }
+                imageData.data.set(buf8);
+                ctx.putImageData(imageData, 0, 0);
+            },
+            onAudioSample: function(left, right) {
+                audioSamples.push(left);
+                if (audioSamples.length > 8192) {
+                    audioSamples.shift(); // avoid memory leak
+                }
+            }
+        });
+
+        // Loop driver
+        function runLoop(time) {
+            if (!isRunning) return;
+            if (time - lastTime >= frameTime) {
+                nes.frame();
+                lastTime = time;
+            }
+            requestAnimationFrame(runLoop);
+        }
+
+        // DOM elements
+        const statusText = document.getElementById('status-text');
+        const statusIndicator = document.getElementById('status-indicator');
+        const fileInput = document.getElementById('file-input');
+        const btnUpload = document.getElementById('btn-upload');
+        const btnLoadAuto = document.getElementById('btn-load-auto');
+        const btnAudio = document.getElementById('btn-audio');
+
+        function updateStatus(text, active) {
+            statusText.innerText = text;
+            statusIndicator.className = 'status-dot' + (active ? ' active' : '');
+        }
+
+        function initAudio() {
+            if (!audioCtx) {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+                    const scriptNode = audioCtx.createScriptProcessor(1024, 0, 1);
+                    let isBuffering = true;
+                    scriptNode.onaudioprocess = function(e) {
+                        const channelData = e.outputBuffer.getChannelData(0);
+                        
+                        // Wait until we have a healthy safety cushion of samples before playing
+                        if (isBuffering && audioSamples.length < 1024) {
+                            for (let i = 0; i < channelData.length; i++) {
+                                channelData[i] = 0;
+                            }
+                            return;
+                        }
+                        
+                        isBuffering = false;
+                        let i = 0;
+                        while (i < channelData.length && audioSamples.length > 0) {
+                            channelData[i] = audioSamples.shift();
+                            i++;
+                        }
+                        
+                        // Underflow protection: if we run out, buffer again to prevent clicks/crackle
+                        if (i < channelData.length) {
+                            isBuffering = true;
+                            while (i < channelData.length) {
+                                channelData[i] = 0;
+                                i++;
+                            }
+                        }
+                    };
+                    scriptNode.connect(audioCtx.destination);
+                    console.log('Audio initialized with 4096-sample safety buffer.');
+                } catch (err) {
+                    console.error('Audio init failed:', err);
+                }
+            } else if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function loadRomBuffer(buffer) {
+            isRunning = false;
+            audioSamples = [];
+            initAudio(); // Auto-start audio context on load
+
+            // Convert array buffer to binary string expected by jsnes
+            const bytes = new Uint8Array(buffer);
+            let binaryStr = '';
+            for (let i = 0; i < bytes.byteLength; i++) {
+                binaryStr += String.fromCharCode(bytes[i]);
+            }
+
+            try {
+                nes.loadROM(binaryStr);
+                isRunning = true;
+                lastTime = performance.now();
+                requestAnimationFrame(runLoop);
+                updateStatus('Game Running: protection-racket.nes', true);
+                autoStart(); // Auto-press START to skip past title + menu screens
+            } catch (e) {
+                console.error(e);
+                updateStatus('Load Error: ' + e.message, false);
+            }
+        }
+
+        // Audio initialization manually
+        btnAudio.addEventListener('click', () => {
+            initAudio();
+            if (audioCtx && audioCtx.state === 'running') {
+                alert('Audio enabled! Enjoy the NES soundtrack.');
+            }
+        });
+
+        // Trigger manual upload
+        btnUpload.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            updateStatus('Loading manual ROM...', false);
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                loadRomBuffer(evt.target.result);
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        // Auto-load over HTTP
+        btnLoadAuto.addEventListener('click', loadRomAuto);
+
+        function loadRomAuto() {
+            updateStatus('Fetching ROM automatically...', false);
+            fetch('../protection-racket.nes')
+                .then(response => {
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    return response.arrayBuffer();
+                })
+                .then(buffer => {
+                    loadRomBuffer(buffer);
+                })
+                .catch(err => {
+                    console.error('Auto-load failed:', err);
+                    updateStatus('Auto-load failed: ' + err.message + ' (Upload manually)', false);
+                });
+        }
+
+        // Keyboard mapping
+        const KEY_MAP = {
+            38: jsnes.Controller.BUTTON_UP,      // Up Arrow
+            40: jsnes.Controller.BUTTON_DOWN,    // Down Arrow
+            37: jsnes.Controller.BUTTON_LEFT,    // Left Arrow
+            39: jsnes.Controller.BUTTON_RIGHT,   // Right Arrow
+            88: jsnes.Controller.BUTTON_A,       // X
+            90: jsnes.Controller.BUTTON_B,       // Z
+            13: jsnes.Controller.BUTTON_START,   // Enter
+            16: jsnes.Controller.BUTTON_SELECT   // Shift
+        };
+
+        window.addEventListener('keydown', (e) => {
+            const button = KEY_MAP[e.keyCode];
+            if (button !== undefined) {
+                nes.buttonDown(1, button);
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const button = KEY_MAP[e.keyCode];
+            if (button !== undefined) {
+                nes.buttonUp(1, button);
+                e.preventDefault();
+            }
+        });
+
+        // Wire up virtual controller buttons
+        const VBTN_MAP = {
+            'vbtn-up':     jsnes.Controller.BUTTON_UP,
+            'vbtn-down':   jsnes.Controller.BUTTON_DOWN,
+            'vbtn-left':   jsnes.Controller.BUTTON_LEFT,
+            'vbtn-right':  jsnes.Controller.BUTTON_RIGHT,
+            'vbtn-a':      jsnes.Controller.BUTTON_A,
+            'vbtn-b':      jsnes.Controller.BUTTON_B,
+            'vbtn-start':  jsnes.Controller.BUTTON_START,
+            'vbtn-select': jsnes.Controller.BUTTON_SELECT,
+        };
+        Object.entries(VBTN_MAP).forEach(([id, button]) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const press = () => { nes.buttonDown(1, button); };
+            const release = () => { nes.buttonUp(1, button); };
+            el.addEventListener('mousedown', press);
+            el.addEventListener('mouseup', release);
+            el.addEventListener('mouseleave', release);
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); press(); });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); release(); });
+        });
+
+        // Auto-press START to get past the title screen and menu screen
+        function autoStart() {
+            // Press START after 2s to clear the start_screen loop
+            setTimeout(() => {
+                nes.buttonDown(1, jsnes.Controller.BUTTON_START);
+                setTimeout(() => nes.buttonUp(1, jsnes.Controller.BUTTON_START), 200);
+            }, 2000);
+            // Press START again after 3s to clear the menu_screen loop
+            setTimeout(() => {
+                nes.buttonDown(1, jsnes.Controller.BUTTON_START);
+                setTimeout(() => nes.buttonUp(1, jsnes.Controller.BUTTON_START), 200);
+            }, 3000);
+        }
+
+        // Trigger auto-load on start; also unblock AudioContext on first user interaction
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => { loadRomAuto(); }, 500);
+        });
+
+        // Unblock AudioContext on any user gesture (browsers require this)
+        document.addEventListener('click', () => {
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }, { once: true });
+
+    </script>
+</body>
+</html>

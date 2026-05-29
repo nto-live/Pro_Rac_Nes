@@ -1,0 +1,17 @@
+# ── Build output ──────────────────────────────────────────────
+*.nes
+*.o
+*.map
+*.chr
+labels.txt
+obj/
+
+# ── Reference / decompiled assets ─────────────────────────────
+reference/
+protection-racket_decompiled/
+
+# ── Subproject (separate git repo) ────────────────────────────
+Pro_Rac_Nes/
+
+# ── Scratch / dev tools ───────────────────────────────────────
+scratch/
